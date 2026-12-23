@@ -31,7 +31,33 @@ public class ProxyActivity extends Activity {
         save.setText("Save (empty proxy = remove)");
         save.setOnClickListener(v -> save());
         box.addView(save);
+        Button log = new Button(this);
+        log.setText("Copy crash log");
+        log.setOnClickListener(v -> copyLog());
+        box.addView(log);
         setContentView(box);
+    }
+
+    // Logcat of this app's own UID, which includes the clone processes.
+    private void copyLog() {
+        StringBuilder out = new StringBuilder(android.os.Build.MODEL + " Android " + android.os.Build.VERSION.RELEASE + "\n");
+        try {
+            Process p = new ProcessBuilder("logcat", "-d", "-t", "4000", "-v", "brief").redirectErrorStream(true).start();
+            try (java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(p.getInputStream()))) {
+                String line;
+                while ((line = in.readLine()) != null) {
+                    if (line.matches(".*(AndroidRuntime|FATAL|Fatal signal|Exception|\\bat |Caused by|^[EF]/).*")) {
+                        out.append(line).append('\n');
+                    }
+                }
+            }
+        } catch (IOException e) {
+            out.append(e.toString());
+        }
+        String text = out.length() > 30000 ? out.substring(out.length() - 30000) : out.toString();
+        ((android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
+                .setPrimaryClip(android.content.ClipData.newPlainText("crash log", text));
+        toast("Copied. Paste it in the chat.");
     }
 
     private EditText field(LinearLayout box, String hint) {
